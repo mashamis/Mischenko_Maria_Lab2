@@ -5,7 +5,7 @@ from sklearn.base import BaseEstimator, TransformerMixin
 
 # LogicalFixer - исправление логических ошибок в данных
 class LogicalFixer(BaseEstimator, TransformerMixin):
-    def __init__(self, total_area_max=200, metro_max=100000):
+    def __init__(self, total_area_max=200, metro_max=10000):
         self.total_area_max = total_area_max
         self.metro_max = metro_max
 
@@ -24,7 +24,7 @@ class LogicalFixer(BaseEstimator, TransformerMixin):
         X.loc[big, "total_area"] = total[big] / 10
 
         # 2. living_area > total_area
-        X.loc[X["living_area"] > X["total_area"]] = np.nan
+        X.loc[X["living_area"] > X["total_area"], "living_area"] = np.nan
 
         # 3. floors_total < floor
         X["floors_total"] = np.fmax(X["floors_total"], X["floor"])
@@ -136,4 +136,23 @@ class QuantileClipper(BaseEstimator, TransformerMixin):
         X = X.copy()
         for col, (lo, hi) in self.bounds_.items():
             X[col] = X[col].clip(lower=lo, upper=hi)
+        return X
+
+
+class LogTransformer(BaseEstimator, TransformerMixin):
+    def __init__(self, columns):
+        self.columns = columns
+
+    def fit(self, X, y=None):
+        if (X[self.columns] < 0).any().any():
+            raise ValueError("LogTransformer: в колонках есть отрицательные значения")
+        self.feature_names_in_ = np.asarray(X.columns, dtype=object)
+        return self
+
+    def get_feature_names_out(self, input_features=None):
+        return self.feature_names_in_
+
+    def transform(self, X):
+        X = X.copy()
+        X[self.columns] = np.log1p(X[self.columns])
         return X
