@@ -144,8 +144,6 @@ class LogTransformer(BaseEstimator, TransformerMixin):
         self.columns = columns
 
     def fit(self, X, y=None):
-        if (X[self.columns] < 0).any().any():
-            raise ValueError("LogTransformer: в колонках есть отрицательные значения")
         self.feature_names_in_ = np.asarray(X.columns, dtype=object)
         return self
 
@@ -156,3 +154,4 @@ class LogTransformer(BaseEstimator, TransformerMixin):
         X = X.copy()
         X[self.columns] = np.log1p(X[self.columns])
         return X
+

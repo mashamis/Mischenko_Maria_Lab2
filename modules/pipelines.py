@@ -4,15 +4,21 @@ from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, FunctionTransformer
+from sklearn.preprocessing import OneHotEncoder, FunctionTransformer, StandardScaler
 from modules.transformers import AreaImputer, GroupImputer, LogicalFixer, QuantileClipper, LogTransformer
 
 RANDOM_STATE = 42
 CAT_TO_IMPUTE_UNKNOWN = ["renovation", "furniture", "parking", "district"]
 NUM_PLAIN = ["rooms", "kitchen_area", "ceiling_height", "floor", "floors_total", "year_built", "metro_distance_m", "distance_to_center_km", "max_tenants"]
 NUM_TO_LOG = ["response_time_hours", "description_length", "total_area", "living_area"]
-CAT_PLAIN = ["house_type", "seller_type", "elevator", "appliances", "pets_allowed", "balcony"]
+CAT_PLAIN = ["house_type", "seller_type", "balcony"]
+BOOL_COLS = ["elevator", "appliances", "pets_allowed"]
 
+# def build_new_features(X):
+#     X = X.copy()
+#     X["living_ratio"] = X["living_area"]/X["total_area"]
+#     X["area_per_room"] = X["total_area"]/X["rooms"].clip(lower=1)
+#     return X 
 
 def build_cleaning_pipeline() -> Pipeline:
     cleaning_pipe = Pipeline([
@@ -33,13 +39,19 @@ def build_encoders() -> ColumnTransformer:
         ("impute", SimpleImputer(strategy="constant", fill_value="unknown")),
         ("ohe", OneHotEncoder(handle_unknown="ignore", sparse_output=False))
     ])
+    num_log = Pipeline([
+        ("log1p", FunctionTransformer(np.log1p, feature_names_out="one-to-one")),
+        ("scale", StandardScaler())
+    ])
 
     return ColumnTransformer([
-        ("log1p", FunctionTransformer(np.log1p, feature_names_out="one-to-one"), NUM_TO_LOG),
+        ("num", StandardScaler(), NUM_PLAIN),
+        ("num_log", num_log, NUM_TO_LOG),
         ("cat_impute", cat_impute, CAT_TO_IMPUTE_UNKNOWN),
         ("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), CAT_PLAIN),
+        ('binary', "passthrough", BOOL_COLS)
     ], 
-    remainder="passthrough",
+    remainder="drop",
     verbose_feature_names_out=False)
 
 # отдельно для проверки корреляции и VIF
@@ -56,5 +68,4 @@ def preprocessor_pipe() -> Pipeline:
         ("clean", build_cleaning_pipeline()),
         # тут доп признаки, если будем создавать
         ("encode", build_encoders())
-        # тут мб pca если надо будет
-    ])
+    ]).set_output(transform="pandas")
