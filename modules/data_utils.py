@@ -35,7 +35,7 @@ renovation_map = {
 def apply_dtypes(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     for col in DATE_COLS:
-        df[col] = pd.to_datetime(df[col])
+        df[col] = pd.to_datetime(df[col], format="mixed", dayfirst=True)
     for col, dtype in DTYPES.items():
         if col in df.columns:
             if dtype == 'category':

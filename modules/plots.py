@@ -4,11 +4,6 @@ import numpy as np
 from scipy.stats import chi2_contingency, spearmanr
 
 def na_share_by_group(df, col, group, min_count=30, ax=None, top=25):
-    """Доля пропусков в `col` по значениям `group` + тест хи-квадрат.
-
-    Группы меньше min_count не участвуют ни в тесте, ни на графике.
-    Возвращает таблицу (share, n), p-value
-    """
     d = df[[col, group]].dropna(subset=[group]).copy()
     d["_na"] = d[col].isna()
     stat = d.groupby(group, observed=True)["_na"].agg(share="mean", n="size")
@@ -24,7 +19,7 @@ def na_share_by_group(df, col, group, min_count=30, ax=None, top=25):
     shown = stat.sort_values("share").tail(top) if len(stat) > top else stat.sort_values("share")
     if ax is None:
         _, ax = plt.subplots(figsize=(7, max(3, 0.3 * len(shown))))
-    ax.barh(shown.index.astype(str), shown.share, color="#4c78a8")
+    ax.barh(shown.index.astype(str), shown.share)
     ax.axvline(overall, color="crimson", ls="--", label=f"в среднем {overall:.1%}")
     for y, (s, n) in enumerate(zip(shown.share, shown.n)):
         ax.text(s, y, f" n={n}", va="center", fontsize=8)
@@ -42,11 +37,6 @@ def na_overlap(df, a, b):
 
 
 def numeric_by_group(df, col, group, max_groups=15):
-    """Как `col` (числовая, с пропусками) связана с `group` (например, rooms).
-
-    Рисует: распределение по группам, долю пропусков по группам, и сравнивает
-    ошибку заполнения глобальной медианой и медианой по группе.
-    """
     d = df[[col, group]].dropna(subset=[group])
     groups = d[group].value_counts().head(max_groups).index
     d = d[d[group].isin(groups)]
@@ -60,7 +50,7 @@ def numeric_by_group(df, col, group, max_groups=15):
     axes[0].set(title=f"{col} по {group} (без пропусков)", xlabel=group, ylabel=col)
 
     share = d.assign(_na=d[col].isna()).groupby(group)["_na"].agg(["mean", "size"]).loc[order]
-    axes[1].bar([str(g) for g in order], share["mean"], color="#4c78a8")
+    axes[1].bar([str(g) for g in order], share["mean"])
     for i, (s, n) in enumerate(zip(share["mean"], share["size"])):
         axes[1].text(i, s, f"n={n}", ha="center", va="bottom", fontsize=8)
     axes[1].set(title=f"доля пропусков {col} по {group}", xlabel=group)

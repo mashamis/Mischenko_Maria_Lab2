@@ -155,3 +155,36 @@ class LogTransformer(BaseEstimator, TransformerMixin):
         X[self.columns] = np.log1p(X[self.columns])
         return X
 
+class FeatureBuilder(BaseEstimator, TransformerMixin):
+    ALL = ("house_age", "living_ratio", "kitchen_ratio")
+    def __init__(self, features=None):
+        self.features = features
+
+    def _names(self):
+        return list(self.ALL) if self.features is None else list(self.features)
+
+    def fit(self, X, y=None):
+        unknown = set(self._names()) - set(self.ALL)
+        if unknown:
+            raise ValueError(f"Неизвестные признаки: {sorted(unknown)}")
+        self.feature_names_in_ = np.asarray(X.columns, dtype=object)
+        return self
+
+    def get_feature_names_out(self, input_features=None):
+        return np.asarray(list(self.feature_names_in_) + self._names(), dtype=object)
+
+    def transform(self, X):
+        X = X.copy()
+        calc = {
+            "house_age": lambda: ( X["publication_date"].dt.year - X["year_built"]).clip(lower=0),
+            # "pub_month": lambda: pub.dt.month,
+            # "floor_ratio": lambda: X["floor"] / X["floors_total"],
+            # "is_first_floor": lambda: (X["floor"] == 1).astype(int),
+            # "is_last_floor": lambda: (X["floor"] == X["floors_total"]).astype(int),
+            "living_ratio": lambda: X["living_area"] / X["total_area"],
+            # "area_per_room": lambda: X["total_area"] / X["rooms"].clip(lower=1),
+            "kitchen_ratio": lambda: X["kitchen_area"] / X["total_area"],
+        }
+        for name in self._names():
+            X[name] = calc[name]()
+        return X
