@@ -19,7 +19,7 @@ def parse_args():
         "--test-path",
         type=str,
         required=True,
-        help="Путь к файлу с сырой тестовой выборкой"
+        help="Путь к файлу с тестовой выборкой"
     )
     return parser.parse_args()
 

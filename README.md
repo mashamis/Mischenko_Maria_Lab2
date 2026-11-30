@@ -27,6 +27,7 @@ sys.path.insert(0, str(ROOT))
 
 #### 3.1 Структура проекта
 
+```
 Mischenko_Maria_Lab2/
 ├── README.md                  
 ├── requirements.txt             
@@ -53,6 +54,7 @@ Mischenko_Maria_Lab2/
     ├── pipelines.py
     ├── plots.py
     └── transformers.py
+```
 
 #### 3.2 Описание файлов прокта
 1. **requirements.txt**
