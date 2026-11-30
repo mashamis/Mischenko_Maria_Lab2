@@ -2,7 +2,6 @@ import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, TransformerMixin
 
-
 # LogicalFixer - исправление логических ошибок в данных
 class LogicalFixer(BaseEstimator, TransformerMixin):
     def __init__(self, total_area_max=200, metro_max=10000):
@@ -19,17 +18,17 @@ class LogicalFixer(BaseEstimator, TransformerMixin):
     def transform(self, X):
         X = X.copy()
         total, living = X["total_area"], X["living_area"]
-        # 1. сдвиг запятой в total_area
+        # сдвиг запятой в total_area
         big = total > self.total_area_max
         X.loc[big, "total_area"] = total[big] / 10
 
-        # 2. living_area > total_area
+        # living_area > total_area
         X.loc[X["living_area"] > X["total_area"], "living_area"] = np.nan
 
-        # 3. floors_total < floor
+        # floors_total < floor
         X["floors_total"] = np.fmax(X["floors_total"], X["floor"])
 
-        # 4. нереальное расстояние до метро
+        # нереальное расстояние до метро
         X.loc[X["metro_distance_m"] > self.metro_max, "metro_distance_m"] = np.nan
 
         return X
@@ -155,19 +154,31 @@ class LogTransformer(BaseEstimator, TransformerMixin):
         X[self.columns] = np.log1p(X[self.columns])
         return X
 
+
 class FeatureBuilder(BaseEstimator, TransformerMixin):
-    ALL = ("house_age", "living_ratio", "kitchen_ratio")
+    ALL_ADDED = (
+        "is_first_floor",
+        #"living_ratio",
+        "kitchen_ratio",
+        "area_x_center",
+        "area_x_oktyabrsky",
+        "area_x_designer_reno",
+        "area_x_euro_reno",
+        "center_x_designer_reno",
+    )
+    
     def __init__(self, features=None):
         self.features = features
 
     def _names(self):
-        return list(self.ALL) if self.features is None else list(self.features)
+        return list(self.ALL_ADDED) if self.features is None else list(self.features)
 
     def fit(self, X, y=None):
-        unknown = set(self._names()) - set(self.ALL)
+        unknown = set(self._names()) - set(self.ALL_ADDED)
         if unknown:
             raise ValueError(f"Неизвестные признаки: {sorted(unknown)}")
         self.feature_names_in_ = np.asarray(X.columns, dtype=object)
+
         return self
 
     def get_feature_names_out(self, input_features=None):
@@ -176,14 +187,15 @@ class FeatureBuilder(BaseEstimator, TransformerMixin):
     def transform(self, X):
         X = X.copy()
         calc = {
-            "house_age": lambda: ( X["publication_date"].dt.year - X["year_built"]).clip(lower=0),
-            # "pub_month": lambda: pub.dt.month,
-            # "floor_ratio": lambda: X["floor"] / X["floors_total"],
-            # "is_first_floor": lambda: (X["floor"] == 1).astype(int),
-            # "is_last_floor": lambda: (X["floor"] == X["floors_total"]).astype(int),
-            "living_ratio": lambda: X["living_area"] / X["total_area"],
-            # "area_per_room": lambda: X["total_area"] / X["rooms"].clip(lower=1),
+            # "house_age": lambda: ( X["publication_date"].dt.year - X["year_built"]).clip(lower=0), - не помогает в модели
+            "is_first_floor": lambda: (X["floor"] == 1).astype(int),
+            # "living_ratio": lambda: X["living_area"] / X["total_area"], - не помогает в модели
             "kitchen_ratio": lambda: X["kitchen_area"] / X["total_area"],
+            "area_x_center": lambda: (X["district"] == "Центральный").astype(float) * np.log1p(X["total_area"]),
+            "area_x_oktyabrsky": lambda: (X["district"] == "Октябрьский").astype(float) * np.log1p(X["total_area"]),
+            "area_x_designer_reno": lambda: (X["renovation"] == "дизайнерский").astype(float) * np.log1p(X["total_area"]),
+            "area_x_euro_reno": lambda: (X["renovation"] == "евроремонт").astype(float) * np.log1p(X["total_area"]),
+            "center_x_designer_reno": lambda: (X["renovation"] == "дизайнерский").astype(float) * (X["district"] == "Центральный"),
         }
         for name in self._names():
             X[name] = calc[name]()

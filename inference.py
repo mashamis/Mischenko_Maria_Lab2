@@ -7,8 +7,8 @@ import argparse
 from modules.data_utils import apply_dtypes
 from sklearn.metrics import r2_score, mean_absolute_error, root_mean_squared_error
 
-MODEL_PATH = Path("models/test_model_1.joblib")
-TEST_FILENAME = "rent_v17"
+MODEL_PATH = Path("models/final_model.joblib")
+#TEST_FILENAME = "rent_v17"
 TARGET = "rent_rub"
 TEST_DATA_DIR = "data/raw"
 TO_SAVE_DIR = "data/interim"

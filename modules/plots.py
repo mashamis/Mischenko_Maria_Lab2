@@ -3,30 +3,55 @@ import pandas as pd
 import numpy as np
 from scipy.stats import chi2_contingency, spearmanr
 
-def na_share_by_group(df, col, group, min_count=30, ax=None, top=25):
-    d = df[[col, group]].dropna(subset=[group]).copy()
-    d["_na"] = d[col].isna()
-    stat = d.groupby(group, observed=True)["_na"].agg(share="mean", n="size")
-    stat = stat[stat.n >= min_count]
-    d = d[d[group].isin(stat.index)]
+def na_share_by_group(df, col, group_col, min_count=30, ax=None, top=25):
+    data = df[[col, group_col]].dropna(subset=[group_col]).copy()
+    data["is_na"] = data[col].isna()
 
-    ct = pd.crosstab(d[group], d["_na"])
-    if ct.shape[1] < 2 or ct.shape[0] < 2:
-        raise ValueError("Нужно хотя бы 2 группы и наличие и пропусков, и значений")
-    p = chi2_contingency(ct)[1]
-    overall = d["_na"].mean()
+    group_counts = data[group_col].value_counts()
+    valid_groups = group_counts[group_counts >= min_count].index
+    data = data[data[group_col].isin(valid_groups)]
 
-    shown = stat.sort_values("share").tail(top) if len(stat) > top else stat.sort_values("share")
+    # проверка хи-квадрат
+    crosstab = pd.crosstab(data[group_col], data["is_na"])
+    if crosstab.shape[0] < 2 or crosstab.shape[1] < 2:
+        raise ValueError("Нужно минимум 2 группы и наличие пропусков и заполненных значений")
+    
+    p_value = chi2_contingency(crosstab)[1]
+    overall = data["is_na"].mean()
+
+    stats = (
+        data.groupby(group_col, observed=True)["is_na"]
+        .agg(na_share="mean", count="size")
+        .sort_values("na_share")
+    )
+    overall_na_share = data["is_na"].mean()
+
+    plot_data = stats.tail(top)
     if ax is None:
-        _, ax = plt.subplots(figsize=(7, max(3, 0.3 * len(shown))))
-    ax.barh(shown.index.astype(str), shown.share)
-    ax.axvline(overall, color="crimson", ls="--", label=f"в среднем {overall:.1%}")
-    for y, (s, n) in enumerate(zip(shown.share, shown.n)):
-        ax.text(s, y, f" n={n}", va="center", fontsize=8)
-    ax.set_xlabel(f"доля пропусков в {col}")
-    ax.set_title(f"{col} по {group}\nхи²: p={p:.3g}")
+        fig_height = max(3, 0.35 * len(plot_data))
+        _, ax = plt.subplots(figsize=(7, fig_height))
+
+    bars = ax.barh(plot_data.index.astype(str), plot_data["na_share"], color="steelblue")
+    ax.axvline(
+        overall_na_share, 
+        color="crimson", 
+        linestyle="--", 
+        label=f"В среднем: {overall_na_share:.1%}"
+    )
+    for bar, count in zip(bars, plot_data["count"]):
+        ax.text(
+            bar.get_width(), 
+            bar.get_y() + bar.get_height() / 2, 
+            f" n={count}", 
+            va="center", 
+            fontsize=8
+        )
+
+    ax.set_xlabel(f"Доля пропусков в '{col}'")
+    ax.set_title(f"Пропуски в '{col}' по группам '{group_col}'\n(хи-квадрат test: p-value = {p_value:.3g})")
     ax.legend(loc="lower right")
-    return stat, p
+    
+    return stats, p_value
 
 
 def na_overlap(df, a, b):
